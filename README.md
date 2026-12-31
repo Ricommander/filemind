@@ -211,6 +211,15 @@ reports that no repair or tests were performed. The agent's findings are in
 Changes are not committed or pushed. Reports and the worktree live under
 `%LOCALAPPDATA%\filemind\daily-audit`.
 
+The audit worktree has a detached HEAD; it is separate from the main checkout
+and does not have an audit branch. If the main commit advances and the old
+worktree contains changes or ignored files, the runner preserves it as
+`preserved-worktree-<run-id>` and copies its state to
+`preserved-state-<run-id>.json` in that directory. It reports both paths and
+starts a fresh worktree on the current commit. Review preserved changes
+separately: they are not automatically merged or deployed. An entirely clean
+old worktree is replaced. A dirty main checkout prevents creating a new one.
+
 The audit snapshots the configured server and log directory at startup, so a
 configuration change during the run cannot redirect its download. This flow
 has not yet been validated end to end and only supports Python regression

@@ -9,5 +9,5 @@ A modern daemon-based file organization system with support for:
 - Thread-safe logging and error handling
 """
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 __author__ = "filemind"

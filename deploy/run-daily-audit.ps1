@@ -44,6 +44,8 @@ $runId = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$([guid]::NewGuid().ToString('N'
 $runDirectory = Join-Path (Join-Path $AutomationRoot "runs") $runId
 $mutex = [System.Threading.Mutex]::new($false, $MutexName)
 $ownsMutex = $false
+$preservedWorktree = ""
+$preservedState = ""
 
 function Invoke-Git {
     param([string[]]$GitArguments)
@@ -268,21 +270,37 @@ try {
         }
 
         if (-not $worktreeExists -or $state.BaseCommit -ne $mainHead) {
+            $mainStatus = Invoke-Git @("status", "--porcelain")
+            if ($mainStatus) {
+                throw "The main repository must be clean before creating the automation worktree."
+            }
             if ($worktreeExists) {
-                $worktreeStatus = @(& $git.Source -C $worktreePath status --porcelain --untracked-files=all)
+                $worktreeStatus = @(& $git.Source -C $worktreePath status --porcelain --untracked-files=all --ignored=matching)
                 if ($LASTEXITCODE -ne 0) {
                     throw "Could not inspect the saved automation worktree."
                 }
                 if ($worktreeStatus) {
-                    throw "The main repository advanced, but the audit worktree contains uncommitted changes; preserve and reconcile them before continuing."
+                    $archive = Join-Path $AutomationRoot "preserved-worktree-$runId"
+                    $stateBackup = Join-Path $AutomationRoot "preserved-state-$runId.json"
+                    if ((Test-Path -LiteralPath $archive) -or (Test-Path -LiteralPath $stateBackup)) {
+                        throw "The audit preservation destination already exists; refusing to overwrite it: $archive"
+                    }
+                    Copy-Item -LiteralPath $statePath -Destination $stateBackup
+                    $preservedState = $stateBackup
+                    Invoke-Git @("worktree", "move", $worktreePath, $archive) | Out-Null
+                    $preservedWorktree = $archive
+                    Write-Host "Previous audit worktree preserved for review: $preservedWorktree"
+                    Write-Host "Previous audit state preserved: $preservedState"
                 }
-                & $git.Source -C $repoRoot worktree remove $worktreePath
-                if ($LASTEXITCODE -ne 0) {
-                    throw "Could not remove the clean audit worktree based on the previous commit."
-                }
-                & $git.Source -C $repoRoot worktree prune
-                if ($LASTEXITCODE -ne 0) {
-                    throw "Could not prune stale git worktree metadata."
+                else {
+                    & $git.Source -C $repoRoot worktree remove $worktreePath
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Could not remove the clean audit worktree based on the previous commit."
+                    }
+                    & $git.Source -C $repoRoot worktree prune
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Could not prune stale git worktree metadata."
+                    }
                 }
             }
             $state = $null
@@ -446,6 +464,8 @@ $($repairState.RedOutput)
         "Findings: audit-agent.log"
         "Deployment: $deployStatus"
         "Worktree: $worktreePath"
+        "Preserved previous worktree: $preservedWorktree"
+        "Preserved previous state: $preservedState"
         "Changed files:"
         ($changedFiles -join "`n")
     ) | Set-Content -Path (Join-Path $runDirectory "report.txt") -Encoding utf8
@@ -454,7 +474,13 @@ $($repairState.RedOutput)
 catch {
     $message = $_.Exception.Message
     if (Test-Path $runDirectory) {
-        @("Run: $runId", "Status: stopped", "Reason: $message") |
+        @(
+            "Run: $runId"
+            "Status: stopped"
+            "Reason: $message"
+            "Preserved previous worktree: $preservedWorktree"
+            "Preserved previous state: $preservedState"
+        ) |
             Set-Content -Path (Join-Path $runDirectory "report.txt") -Encoding utf8
     }
     Write-Error $message
