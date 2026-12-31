@@ -7,7 +7,7 @@
 #   1. Creates the system user "filemind".
 #   2. Copies the project to /opt/filemind and creates a virtualenv there.
 #   3. Installs the configuration to /etc/filemind/config.yaml (kept on re-runs).
-#   4. Installs and enables the systemd unit "filemind".
+#   4. Creates a protected release and enables the systemd unit.
 
 set -euo pipefail
 
@@ -19,6 +19,25 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ $EUID -ne 0 ]]; then
     echo "Bitte mit sudo/als root ausführen." >&2
     exit 1
+fi
+
+if [[ -L "${INSTALL_DIR}" || -L "${CONFIG_DIR}" || -L "${INSTALL_DIR}/.venv" ]]; then
+    echo "Installations-, Konfigurations- und virtuelle Environment-Pfade dürfen keine Symlinks sein." >&2
+    exit 1
+fi
+
+if [[ -e "${INSTALL_DIR}/current" && ! -L "${INSTALL_DIR}/current" ]]; then
+    if [[ ! -d "${INSTALL_DIR}/current" ]] ||
+        [[ -n "$(find "${INSTALL_DIR}/current" -mindepth 1 -maxdepth 1 ! -name .venv -print -quit)" ]]; then
+        echo "Das aktuelle Release enthält unbekannte Daten und muss geprüft werden." >&2
+        exit 1
+    fi
+fi
+
+if ! command -v rsync >/dev/null 2>&1; then
+    command -v apt-get >/dev/null 2>&1 || { echo "rsync und apt-get fehlen." >&2; exit 1; }
+    apt-get update
+    apt-get install -y rsync
 fi
 
 echo "==> Erstelle Service-User '${SERVICE_USER}'"
@@ -38,20 +57,37 @@ fi
 
 echo "==> Kopiere Projekt nach ${INSTALL_DIR}"
 mkdir -p "${INSTALL_DIR}"
-rsync -a --delete \
+chown root:root "${INSTALL_DIR}"
+chmod 0755 "${INSTALL_DIR}"
+rsync -a --no-owner --no-group --no-perms \
     --exclude '.git' \
     --exclude '.venv' \
     --exclude '__pycache__' \
     --exclude '.filemind' \
+    --exclude 'current' \
+    --exclude 'releases' \
+    --exclude '/config.yaml' \
     --exclude 'tests' \
     "${REPO_DIR}/" "${INSTALL_DIR}/"
 
 echo "==> Erstelle virtuelles Environment und installiere Abhängigkeiten"
-if [[ ! -d "${INSTALL_DIR}/.venv" ]]; then
-    python3 -m venv "${INSTALL_DIR}/.venv"
+command -v runuser >/dev/null 2>&1 || { echo "runuser fehlt." >&2; exit 1; }
+run_as_service() (
+    cd "${INSTALL_DIR}"
+    runuser -u "${SERVICE_USER}" -- env HOME="${INSTALL_DIR}" PIP_NO_CACHE_DIR=1 "$@"
+)
+if [[ ! -x "${INSTALL_DIR}/.venv/bin/python" ]]; then
+    mkdir -p "${INSTALL_DIR}/.venv"
+    chown "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}/.venv"
+    if ! run_as_service python3 -m venv "${INSTALL_DIR}/.venv"; then
+        command -v apt-get >/dev/null 2>&1 || { echo "Python venv und apt-get fehlen." >&2; exit 1; }
+        apt-get update
+        apt-get install -y python3-venv
+        run_as_service python3 -m venv "${INSTALL_DIR}/.venv"
+    fi
 fi
-"${INSTALL_DIR}/.venv/bin/pip" install --upgrade pip
-"${INSTALL_DIR}/.venv/bin/pip" install -r "${INSTALL_DIR}/requirements.txt"
+run_as_service "${INSTALL_DIR}/.venv/bin/python" -m pip install --upgrade pip
+run_as_service "${INSTALL_DIR}/.venv/bin/python" -m pip install -r "${INSTALL_DIR}/requirements.txt"
 
 echo "==> Installiere Konfiguration nach ${CONFIG_DIR}"
 mkdir -p "${CONFIG_DIR}"
@@ -63,17 +99,27 @@ else
 fi
 
 echo "==> Setze Berechtigungen"
-chown -R "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}"
-chown -R "${SERVICE_USER}:${SERVICE_USER}" "${CONFIG_DIR}"
+mkdir -p "${INSTALL_DIR}/.filemind"
+if [[ -L "${INSTALL_DIR}/.filemind" || -L "${CONFIG_DIR}/config.yaml" ]]; then
+    echo "Laufzeitdaten und Konfiguration dürfen keine Symlinks sein." >&2
+    exit 1
+fi
+chown "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}/.filemind"
+chown "root:${SERVICE_USER}" "${CONFIG_DIR}/config.yaml"
+chmod 0640 "${CONFIG_DIR}/config.yaml"
 
 echo "==> Installiere systemd-Unit"
-cp "${REPO_DIR}/deploy/filemind.service" /etc/systemd/system/filemind.service
+if [[ -L /etc/systemd/system/filemind.service ]]; then
+    echo "Die systemd-Unit darf kein Symlink sein." >&2
+    exit 1
+fi
+if [[ ! -f /etc/systemd/system/filemind.service ]]; then
+    cp "${REPO_DIR}/deploy/filemind.service" /etc/systemd/system/filemind.service
+fi
 systemctl daemon-reload
-systemctl enable filemind
-
-echo "==> Starte Service"
-systemctl restart filemind
-systemctl --no-pager status filemind || true
+echo "==> Richte geschütztes Release und Service ein"
+bash "${REPO_DIR}/deploy/install-auto-deploy.sh" "${REPO_DIR}"
+systemctl --no-pager status filemind
 
 echo
 echo "Fertig. Nützliche Befehle:"

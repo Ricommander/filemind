@@ -79,9 +79,7 @@ def test_route_file_reprocessing_bypasses_duplicate_detection_and_reaches_storag
         called["dedup"] = True
         return True
 
-    def fake_storage(
-        file_info, file_type, action="move", ai_name=None, reprocess_processed=False
-    ):
+    def fake_storage(file_info, file_type, action="move", ai_name=None, reprocess_processed=False):
         called["storage"] = True
         assert reprocess_processed is True
         return True
@@ -183,9 +181,7 @@ def test_handle_storage_uses_configured_max_files_per_folder(
 
     monkeypatch.setattr(
         "filemind.integrations.metadata_extractor.get_country_city_from_file",
-        lambda *args, **kwargs: pytest.fail(
-            "location metadata must not be read for audio files"
-        ),
+        lambda *args, **kwargs: pytest.fail("location metadata must not be read for audio files"),
     )
     monkeypatch.setattr(
         "filemind.integrations.metadata_extractor.extract_metadata_name", lambda path: "sample"

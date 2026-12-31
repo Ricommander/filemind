@@ -24,7 +24,7 @@ The required processing flow and integrations are defined in [REQUIREMENTS.md](R
 
 1. **Clone the repository**
 ```bash
-git clone https://github.com/yourusername/filemind.git
+git clone https://github.com/Ricommander/filemind.git
 cd filemind
 ```
 
@@ -47,7 +47,7 @@ mkdir input
 ### Install as a systemd Service (Linux Server)
 
 filemind is designed to run as a daemon that starts with the server.
-The repository ships a ready-to-use systemd unit and installer:
+The repository ships a systemd unit and an installer:
 
 ```bash
 sudo ./deploy/install.sh
@@ -57,7 +57,14 @@ The installer:
 1. creates the system user `filemind`,
 2. copies the project to `/opt/filemind` and creates a virtualenv there,
 3. installs the configuration to `/etc/filemind/config.yaml` (existing config is kept),
-4. installs and enables the systemd unit `filemind` (autostart on boot).
+4. creates a protected release, installs and enables the systemd unit
+   `filemind` (autostart on boot).
+
+Run it with `sudo` from the non-root SSH account that will deploy updates.
+It preserves the existing configuration and shared state, retains unrelated
+files in the installation directory, and reports an inactive service as an error.
+Configured input and storage paths and their permissions are not yet provisioned
+automatically. The installer has not been verified end to end on a real server.
 
 Useful commands:
 
@@ -67,121 +74,15 @@ systemctl status filemind          # service status
 ```
 
 The unit file lives in [deploy/filemind.service](deploy/filemind.service).
-Adjust `ReadWritePaths` there if your storage paths differ from the defaults.
+`ProtectSystem` and `ProtectHome` can restrict configured paths; the shipped
+unit does not automatically grant access to arbitrary storage paths.
 
 ## Configuration
 
-Edit `config.yaml`:
-
-```yaml
-# filemind - Intelligent File Organization with AI
-# Configuration File
-
-# Target language for generated file and folder names ("de" or "en")
-# Affects AI naming, fallback name prefixes and reverse-geocoded
-# country/city folders. Example: de -> "Deutschland", en -> "Germany"
-language: "en"
-
-# Logging System
-logging:
-  log_dir: ".filemind/logs"           # Directory for log files
-  level: "INFO"                        # Root log level (DEBUG, INFO, WARNING, ERROR)
-  retention_days: 7                    # Keep log files for 7 days
-  console_enabled: true                # Print to console
-  console_level: "WARNING"             # Only print warnings and errors to console
-
-# Performance Diagnostics
-performance:
-  enabled: true                        # Write machine-readable stage metrics
-  max_log_mb: 10                       # Rotate performance.jsonl at this size
-  backup_count: 3                      # Number of rotated performance logs to keep
-
-# Daemon Configuration
-daemon:
-  input_directories:                   # Directories to watch for new files
-    - path: "/media/storage_main/syncthing"
-      action: "copy"
-    - path: "/media/storage_main/altes_backup"
-      action: "move"
-  poll_interval: 3600                  # Check for new files every 3600 seconds (1 hour)
-  reprocess_processed: false           # Reprocess files already stored in the destination directories once at startup
-
-# Storage Configuration
-storage:
-  base_media_path: "/media/storage_media"                  # Base path for organized media files
-  base_documents_path: "/media/storage_main/scanner"       # Path where to move the documents
-  max_files_per_folder: 3000                               # Maximum files per folder
-  reinit_hash_store: false                                 # Whether to reinitialize the hash store on startup (WARNING: This will cause all files to be reprocessed)
-  hash_db_path: ".filemind/hash_store.db"                  # SQLite database for SHA-256 deduplication
-
-# AI Naming (Ollama)
-ai:
-  enabled: true                        # Enable AI-powered smart naming for photos
-  provider: "ollama"                   # Currently only "ollama" is supported
-  model: "llava:7b"                    # Vision model used to describe images and derive names
-  url: "http://localhost:11434"        # Base URL of the local Ollama server
-  timeout: 300                         # Request timeout in seconds (CPU inference incl. model load can take minutes)
-  max_image_size: 1024                 # Downscale photos to this size (longest edge, px) before sending to the model (in memory only - the original file is never modified)
-  num_ctx: 8192                        # Context window in tokens. The Ollama server default (4096) is too small for vision models with dynamic resolution - image tokens get truncated and requests fail. Larger values cost more RAM.
-
-# Classification Rules
-classification:
-  # Image extensions (REAL_IMAGE)
-  image_extensions:
-    - ".jpg"
-    - ".jpeg"
-    - ".png"
-    - ".gif"
-    - ".bmp"
-    - ".webp"
-    - ".tiff"
-    - ".heic"
-    - ".nef"
-
-  # Text document extensions (TEXT_DOCUMENT)
-  text_document_extensions:
-    - ".pdf"
-    - ".docx"
-    - ".doc"
-    - ".odt"
-    - ".xlsx"
-  The script stops `filemind`, uploads the code and local `config.yaml`, updates
-    - ".pptx"
-    - ".txt"
-    - ".rtf"
-
-  # Video extensions (VIDEO)
-  video_extensions:
-    - ".mp4"
-    - ".avi"
-    - ".mkv"
-  Download the active and rotated application logs (`filemind.log*`) and
-  logs (`filemind.log*`) and extract them locally:
-    - ".flv"
-    - ".webm"
-    - ".m4v"
-
-  # Audio extensions (AUDIO)
-  The default remote log directory is `/opt/filemind/.filemind/logs`, based on
-    - ".mp3"
-    - ".wav"
-    - ".flac"
-    - ".aac"
-    - ".ogg"
-    - ".wma"
-    - ".m4a"
-    - ".aiff"
-
-  # Archive extensions (ARCHIVES)
-  archive_extensions:
-    - ".zip"
-    - ".rar"
-    - ".7z"
-    - ".tar"
-    - ".gz"
-    - ".bz2"
-    - ".xz"
-```
+Edit the documented settings in [config.yaml](config.yaml) for the target
+machine. Review input paths, `move` actions, storage destinations, and
+`daemon.reprocess_processed` carefully before starting the daemon: these
+settings can cause existing files to be processed or moved.
 
 ## Usage
 
@@ -189,22 +90,35 @@ classification:
 
 ```bash
 # Start filemind daemon in foreground
-python -m filemind.main
+python main.py
 
 # With debug logging
-python -m filemind.main --log-level DEBUG
+python main.py --log-level DEBUG
 
 # With custom input directory
-python -m filemind.main --input-dir /path/to/watch
+python main.py --input-dir /path/to/watch
 
 # Rebuild the persistent duplicate index before starting
-python -m filemind.main --reinit-hash-store
+python main.py --reinit-hash-store
 
 # Reprocess files already stored in the configured destinations once
-python -m filemind.main --reprocess-processed
+python main.py --reprocess-processed
 ```
 
 ### Remote Update and Logs
+
+Create the local target file once from the example, then set `Server` and
+`RemoteLogDirectory` in `deploy/target.json` for the target server:
+
+```powershell
+Copy-Item .\deploy\target.example.json .\deploy\target.json -NoClobber
+```
+
+The local file is ignored by Git. The installer, updater, log downloader, and daily audit
+use it by default. `Server` is an SSH host or configured SSH alias; the log
+directory must be an absolute Linux path. The updater and downloader also accept
+`-Server` and `-TargetConfigPath` overrides, and the downloader accepts
+`-RemoteLogDirectory`.
 
 The secured updater stages an isolated release and asks the root-owned server
 wrapper to switch releases. It replaces `/etc/filemind/config.yaml` with the
@@ -222,23 +136,56 @@ logs (`performance.jsonl*`):
 .\deploy\download-logs.ps1
 ```
 
-The default log directory is `/opt/filemind/.filemind/logs`. The SSH account
-already has read access in the tested setup, so the downloader uses no sudo.
-Both scripts default to SSH alias `fritzleserver`. Logs can include personal
-filenames and paths; do not share them without considering their contents.
+The downloader uses no sudo by default; `-UseSudo` enables it when needed.
+Logs can include personal filenames and paths; do not share them without
+considering their contents.
 
-### One-Time Server Setup
+### Remote Installation from Windows
+
+The new remote entry point uploads the runtime and invokes the Ubuntu installer
+over SSH. It displays the local `config.yaml` and asks for `YES` before
+contacting the server. It then displays any existing server configuration and
+requires another confirmation before uploading or starting the service. Review
+all file-processing paths and actions first.
+SSH host keys must already be trusted, SSH key authentication must work, and
+the non-root SSH account must be able to run `sudo`; its password is entered in
+the PowerShell terminal when prompted, potentially more than once.
+The installer reports each phase; SSH uses connection and liveness timeouts,
+and the Ubuntu prerequisite check is bounded. Dependency installation may
+still take several minutes. Noninteractive SSH steps do not read terminal
+input; sudo prompts remain interactive.
+
+```powershell
+.\deploy\install-remote.ps1
+```
+
+This path is not yet a complete generic installation: configured data
+directories and access rights still need verification and setup, and it has
+not yet been verified end to end on a real Ubuntu server. On existing installations the
+installer retains the server's existing application configuration.
+Dependency installation runs as the `filemind` service user rather than root.
+An existing virtual environment must be writable by that user.
+If `current` is a directory containing only `.venv`, the installer preserves
+it as `current.before-filemind-<release>` before creating the release link.
+If starting the new service fails, it attempts to restore the original
+directory. A `current` directory with other content is left untouched and
+requires inspection. The bootstrap release uses the uploaded source rather
+than carrying forward unrelated files from the older installation.
+
+### Existing Server Migration
 
 The root installer migrates the existing service to `/opt/filemind/current`,
 preserves `/opt/filemind/.filemind` and `/etc/filemind/config.yaml`, installs
 ExifTool if needed, creates a non-login build user, and adds a `sudoers` rule
 that permits only the validated release wrapper. It briefly stops/restarts the
 service but does not replace the active config or modify `.filemind` data. Run
-these commands from the repository in PowerShell:
+these commands from the repository in PowerShell. This migration requires an
+existing installation.
 
 ```powershell
-scp.exe -o BatchMode=yes .\deploy\install-auto-deploy.sh .\deploy\filemind-deploy-wrapper.sh .\deploy\deploy_archive.py .\deploy\filemind.service fritzleserver:/tmp/
-ssh.exe -tt fritzleserver "sudo bash /tmp/install-auto-deploy.sh"
+$server = (Get-Content .\deploy\target.json -Raw | ConvertFrom-Json).Server
+scp.exe -o BatchMode=yes .\deploy\install-auto-deploy.sh .\deploy\filemind-deploy-wrapper.sh .\deploy\deploy_archive.py .\deploy\filemind.service "${server}:/tmp/"
+ssh.exe -tt $server "sudo bash /tmp/install-auto-deploy.sh"
 ```
 
 The second command asks for the server sudo password in the terminal. It is used
@@ -246,18 +193,30 @@ only for this one-time installation and is neither saved nor given to Copilot.
 Afterward, verify the wrapper without changing server state:
 
 ```powershell
-ssh.exe -o BatchMode=yes fritzleserver "sudo -n /usr/local/sbin/filemind-deploy --check"
+ssh.exe -o BatchMode=yes $server "sudo -n /usr/local/sbin/filemind-deploy --check"
 ```
 
 ### Daily Audit Runner
 
-`deploy/run-daily-audit.ps1` downloads recent logs, audits them in a persistent
-isolated Git worktree, runs the complete test suite, and requests further repairs
-after each test failure. Existing tests cannot be changed; new
-`tests/test_*.py` files are allowed. It deploys only after all tests pass and
-only when the runtime payload differs from the last successful deployment.
+`deploy/run-daily-audit.ps1` downloads recent logs and audits them in a
+persistent isolated Git worktree. For a finding it asks the agent to add new
+`tests/test_*.py` regression tests without changing existing tests or the
+implementation, runs those tests expecting a failure, and only then requests a
+repair. It subsequently attempts pre-commit hooks and the Python and
+PowerShell test suites. Hooks run in a disposable local checkout so formatters
+cannot modify the audit worktree. A failed stage stops the run. With no new tests it
+reports that no repair or tests were performed. The agent's findings are in
+`audit-agent.log` in the run directory.
+
 Changes are not committed or pushed. Reports and the worktree live under
 `%LOCALAPPDATA%\filemind\daily-audit`.
+
+The audit snapshots the configured server and log directory at startup, so a
+configuration change during the run cannot redirect its download. This flow
+has not yet been validated end to end and only supports Python regression
+tests and fixes. If the agent reports an existing test that conflicts with a
+requirement, the run stops for correction; it does not yet correct such tests
+automatically. Automatic deployment and its task registration remain disabled.
 
 Install the standalone Copilot CLI and authenticate once. The runner recognizes
 the per-user binary at `%LOCALAPPDATA%\Programs\CopilotCLI\copilot.exe`:
@@ -270,7 +229,7 @@ Set the additional Copilot usage budget to `$0`; if included credits run out,
 the run stops without a paid fallback. The runner sends recent redacted log
 excerpts and test failures to Copilot, so register it only if you accept that
 upload. Redaction is best-effort. The agent has no shell or MCP tools; the
-outer runner executes tests and invokes the deploy script only after success.
+outer runner executes the tests and hooks. Automatic deployment is disabled.
 
 Before the first run, commit the reviewed repository changes so the main checkout
 is clean. Then perform a manual audit:
@@ -279,18 +238,10 @@ is clean. Then perform a manual audit:
 pwsh -NoProfile -File .\deploy\run-daily-audit.ps1 -AllowLogUpload
 ```
 
-After the one-time server setup, run the first full test-and-deploy pass manually:
+The daily 02:00 audit can be registered without deployment:
 
 ```powershell
-pwsh -NoProfile -File .\deploy\run-daily-audit.ps1 -AllowLogUpload -EnableDeploy
-```
-
-The runner checks the wrapper before uploading logs to Copilot. It deploys only
-after a green full suite and only when the runtime payload hash changed. Then
-register the daily 02:00 task with automatic deployment enabled:
-
-```powershell
-pwsh -NoProfile -File .\deploy\register-daily-audit.ps1 -EnableDeploy
+pwsh -NoProfile -File .\deploy\register-daily-audit.ps1
 ```
 
 The task uses the currently signed-in Windows account with an interactive token;
@@ -338,18 +289,15 @@ full, storage overflows to the next year suffix folder (`2026` → `2026_1` → 
 
 ### Integration Modules
 
-- **`integrations.ocr`**: OCR interface (Stub, extensible)
-- **`integrations.ai_naming`**: Smart file naming (Stub, LLM-ready)
+- **`integrations.ocr`**: OCR interface
+- **`integrations.ai_naming`**: Smart file naming
 - **`integrations.metadata_extractor`**: Metadata extraction for various file types
 
-### System Modules
-
 ## Logging
-.filemind/logs/
-├── filemind.log       # Current log file
-```
 
-Log format:
+Application logs are written to `filemind.log` in the configured
+`logging.log_dir`; rotated logs are retained according to the logging settings.
+
 ## Performance Diagnostics
 
 When enabled (the default), filemind writes hardware details and structured stage measurements to `.filemind/logs/performance.jsonl` (or the configured `logging.log_dir`). The file rotates at `performance.max_log_mb`; up to `performance.backup_count` older files are kept. Records include run/file correlation IDs, a sanitized snapshot of effective configuration, wall and process CPU time, and process RSS changes. Paths, filenames, file contents, AI prompts, and secrets are excluded. Long reprocessing passes emit periodic path-free counters and a final summary. Share this JSONL file and its rotations to compare OCR, hashing, AI, metadata, storage, and daemon timings.
@@ -358,41 +306,30 @@ When enabled (the default), filemind writes hardware details and structured stag
 
 ### Run Tests
 
-```bash
-pytest tests/
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests\ -q
+$result = Invoke-Pester -Script .\deploy\tests -PassThru
+if ($result.FailedCount -gt 0) { throw "PowerShell tests failed." }
 ```
 
 ### Check Code Style
 
-```bash
-black filemind/
-pylint filemind/
+```powershell
+.\.venv\Scripts\pre-commit.exe run --all-files
 ```
 
-filemind/
-├── config.yaml                   # Configuration file
-├── main.py                       # Daemon entry point
-│   └── classifier.py             # File type classification
-├── core/
-│   └── models.py                 # Data models
-│   ├── ai_naming.py              # Smart naming
-│   └── metadata_extractor.py     # Metadata extraction
-├── logging/
-│   └── logger.py                 # Logging setup
-├── routing/
-│   └── router.py                 # Main routing logic
-├── storage/
-│   └── hash_store.py             # Deduplication
-└── tests/
-    └── test_*.py                 # Unit tests
-```
+The hooks include private-key detection and PowerShell syntax checking. The
+whitespace and line-ending fixers exclude raw test fixtures so their contents
+remain intact; security checks still include them. The Ubuntu installer
+integration tests require WSL with Ubuntu on Windows.
 
 ## Troubleshooting
 
 ### "Duplicate not recognized"
 - Check `.filemind/hash_store.db` exists
-- Clear cache: Delete `.filemind/` directory
-- Rebuild hash index by reprocessing files
+- Inspect the configured hash-store path and logs before changing the index.
+- Reinitialization causes files to be processed again; preserve the existing
+  database and logs unless their removal is explicitly intended.
 
 ### "Files not being processed"
 - Check input directory path is correct
@@ -430,9 +367,9 @@ Contributions welcome! Please:
 
 ## Support
 
-- 📖 [Documentation](https://github.com/yourusername/filemind/wiki)
-- 💬 [Discussions](https://github.com/yourusername/filemind/discussions)
-- 🐛 [Issue Tracker](https://github.com/yourusername/filemind/issues)
+- 📖 [Documentation](https://github.com/Ricommander/filemind/wiki)
+- 💬 [Discussions](https://github.com/Ricommander/filemind/discussions)
+- 🐛 [Issue Tracker](https://github.com/Ricommander/filemind/issues)
 
 ---
 

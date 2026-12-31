@@ -71,9 +71,9 @@ def test_is_registered_unchanged_many(tmp_path: Path) -> None:
     store.register_file(changed_path)
     changed_path.write_bytes(b"new content with another size")
 
-    assert store.is_registered_unchanged_many(
-        [unchanged_path, changed_path, missing_path]
-    ) == {str(unchanged_path)}
+    assert store.is_registered_unchanged_many([unchanged_path, changed_path, missing_path]) == {
+        str(unchanged_path)
+    }
     store.close()
 
 

@@ -411,9 +411,7 @@ def _handle_ai_naming(file_info: "Any", file_type: FileType) -> Optional[str]:
         return None
 
 
-def _route_file_impl(
-    path: Path, action: str = "move", reprocess_processed: bool = False
-) -> bool:
+def _route_file_impl(path: Path, action: str = "move", reprocess_processed: bool = False) -> bool:
     """Hauptfunktion: Klassifiziert und routet eine Datei.
 
     Diese Funktion ist das Herzstück des Routers. Sie:
@@ -515,9 +513,7 @@ def _route_file_impl(
             # Generiere intelligenten Namen (liefert Vorschlag, benennt nicht um)
             ai_suggested = _name_with_metrics(file_info, file_type)
             # Speichere (verwende vorgeschlagenen Namen wenn vorhanden)
-            if _store_with_metrics(
-                file_info, file_type, action, ai_name_val=ai_suggested
-            ) is False:
+            if _store_with_metrics(file_info, file_type, action, ai_name_val=ai_suggested) is False:
                 return False
 
         elif file_type in (FileType.VIDEO, FileType.AUDIO, FileType.ARCHIVES, FileType.OTHER):
@@ -525,9 +521,7 @@ def _route_file_impl(
             # Generiere intelligenten Namen (liefert Vorschlag, benennt nicht um)
             ai_suggested = _name_with_metrics(file_info, file_type)
             # Speichere (verwende vorgeschlagenen Namen wenn vorhanden)
-            if _store_with_metrics(
-                file_info, file_type, action, ai_name_val=ai_suggested
-            ) is False:
+            if _store_with_metrics(file_info, file_type, action, ai_name_val=ai_suggested) is False:
                 return False
 
         logger.debug(f"Verarbeitung abgeschlossen: {path.name}")
@@ -538,9 +532,7 @@ def _route_file_impl(
         return False
 
 
-def route_file(
-    path: Path, action: str = "move", reprocess_processed: bool = False
-) -> bool:
+def route_file(path: Path, action: str = "move", reprocess_processed: bool = False) -> bool:
     """Classify and route one file while recording correlated stage metrics."""
     path = Path(path)
     with file_context(path):

@@ -13,4 +13,14 @@ Describe "Daily audit task logon mode" {
         $script | Should Match "AutomationRoot"
         $script | Should Match "Commit the reviewed repository changes"
     }
+
+    It "rejects deployment registration while required quality gates are unavailable" {
+        $pwsh = Join-Path $PSHOME "pwsh.exe"
+        $script = Join-Path $PSScriptRoot "..\register-daily-audit.ps1"
+        $output = & $pwsh -NoProfile -File $script -RepositoryPath $TestDrive -EnableDeploy 2>&1 |
+            Out-String
+
+        $LASTEXITCODE | Should Not Be 0
+        $output | Should Match "required quality gates"
+    }
 }

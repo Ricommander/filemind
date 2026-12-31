@@ -164,5 +164,7 @@ def test_ocr_measurement_includes_recognized_character_count(
 
     assert ocr._perform_ocr(tmp_path / "sample.jpg") == "some text"
 
-    measurement = next(event for event in _read_events(performance_log) if event.get("stage") == "ocr.readtext")
+    measurement = next(
+        event for event in _read_events(performance_log) if event.get("stage") == "ocr.readtext"
+    )
     assert measurement["characters_detected"] == len("some text")

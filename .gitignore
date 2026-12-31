@@ -7,3 +7,4 @@ tests/documents
 tests/media
 .ruff_cache
 .filemind-logs*
+/deploy/target.json

@@ -1,12 +1,25 @@
 [CmdletBinding()]
 param(
-    [string]$Server = "fritzleserver",
-    [string]$RemoteLogDirectory = "/opt/filemind/.filemind/logs",
+    [string]$Server,
+    [string]$RemoteLogDirectory,
     [string]$OutputDirectory,
+    [string]$TargetConfigPath = (Join-Path $PSScriptRoot "target.json"),
     [switch]$UseSudo
 )
 
 $ErrorActionPreference = "Stop"
+
+if (-not $PSBoundParameters.ContainsKey("Server") -or
+    -not $PSBoundParameters.ContainsKey("RemoteLogDirectory")) {
+    Import-Module (Join-Path $PSScriptRoot "filemind-target.psm1") -Force
+    $target = Get-FilemindTarget -Path $TargetConfigPath
+    if (-not $PSBoundParameters.ContainsKey("Server")) {
+        $Server = $target.Server
+    }
+    if (-not $PSBoundParameters.ContainsKey("RemoteLogDirectory")) {
+        $RemoteLogDirectory = $target.RemoteLogDirectory
+    }
+}
 
 foreach ($commandName in @("ssh.exe", "scp.exe", "tar.exe")) {
     if (-not (Get-Command $commandName -ErrorAction SilentlyContinue)) {

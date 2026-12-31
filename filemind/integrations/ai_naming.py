@@ -456,9 +456,7 @@ def describe_image(path: Path) -> Optional[str]:
 def _stem_from_description(description: str) -> Optional[str]:
     """Generiert aus einer Bildbeschreibung einen Dateinamens-Stamm."""
     prompt = _NAME_PROMPT_TEMPLATE.format(description=description, language_name=_language_name())
-    candidate = _ollama_generate(
-        prompt, num_predict=STEM_NUM_PREDICT, purpose="filename_stem"
-    )
+    candidate = _ollama_generate(prompt, num_predict=STEM_NUM_PREDICT, purpose="filename_stem")
     if not candidate:
         return None
 

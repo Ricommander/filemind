@@ -8,6 +8,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if ($EnableDeploy) {
+    throw "Automatic deployment is disabled because the required quality gates are not yet implemented."
+}
 $repoRoot = if ($RepositoryPath) {
     (Resolve-Path $RepositoryPath).Path
 } else {

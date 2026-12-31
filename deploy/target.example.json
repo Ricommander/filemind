@@ -1,0 +1,4 @@
+{
+  "Server": "your-ssh-alias",
+  "RemoteLogDirectory": "/opt/filemind/.filemind/logs"
+}

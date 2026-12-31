@@ -100,19 +100,17 @@ def _configuration_snapshot(
             "input_directory_count": (
                 1
                 if isinstance(daemon_config.get("input_directories"), str)
-                else len(daemon_config.get("input_directories") or [])
-                if isinstance(daemon_config.get("input_directories"), list)
-                else 0
+                else (
+                    len(daemon_config.get("input_directories") or [])
+                    if isinstance(daemon_config.get("input_directories"), list)
+                    else 0
+                )
             ),
-            "input_action_counts": _input_action_counts(
-                daemon_config.get("input_directories")
-            ),
+            "input_action_counts": _input_action_counts(daemon_config.get("input_directories")),
             "reprocess_processed": bool(daemon_config.get("reprocess_processed", False)),
         },
         "storage": {
-            "max_files_per_folder": _safe_scalar(
-                storage_config.get("max_files_per_folder", 3000)
-            ),
+            "max_files_per_folder": _safe_scalar(storage_config.get("max_files_per_folder", 3000)),
             "reinit_hash_store": bool(storage_config.get("reinit_hash_store", False)),
         },
         "classification": {
@@ -226,8 +224,7 @@ def initialize_performance() -> bool:
         "memory_available_bytes": available_memory,
         "python": sys.version.split()[0],
         "packages": {
-            name: _package_version(name)
-            for name in ("easyocr", "torch", "torchvision", "psutil")
+            name: _package_version(name) for name in ("easyocr", "torch", "torchvision", "psutil")
         },
         "ocr": {"engine": "easyocr", "device": "cpu", "quantize": False},
         "ai": {
@@ -241,9 +238,11 @@ def initialize_performance() -> bool:
             "input_directory_count": (
                 1
                 if isinstance(daemon_config.get("input_directories"), str)
-                else len(daemon_config.get("input_directories") or [])
-                if isinstance(daemon_config.get("input_directories"), list)
-                else 0
+                else (
+                    len(daemon_config.get("input_directories") or [])
+                    if isinstance(daemon_config.get("input_directories"), list)
+                    else 0
+                )
             ),
         },
         "configuration": _configuration_snapshot(
@@ -350,12 +349,14 @@ def measure(stage: str, **fields: Any) -> Iterator[Dict[str, Any]]:
             "process_cpu_ms": (cpu_end - cpu_start) / 1_000_000,
             "rss_before_bytes": rss_start,
             "rss_after_bytes": rss_end,
-            "rss_delta_bytes": rss_end - rss_start if rss_start is not None and rss_end is not None else None,
+            "rss_delta_bytes": (
+                rss_end - rss_start if rss_start is not None and rss_end is not None else None
+            ),
         }
         bytes_processed = event.get("bytes_processed")
         if isinstance(bytes_processed, (int, float)) and wall_end > wall_start:
-            event["throughput_mib_per_sec"] = bytes_processed / 1024**2 / (
-                (wall_end - wall_start) / 1_000_000_000
+            event["throughput_mib_per_sec"] = (
+                bytes_processed / 1024**2 / ((wall_end - wall_start) / 1_000_000_000)
             )
         if error_type:
             event["error_type"] = error_type

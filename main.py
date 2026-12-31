@@ -268,9 +268,7 @@ def _is_file_ready(path: Path, min_stable_time: float = 1.0) -> bool:
         return False
 
 
-def _process_file(
-    file_path: Path, action: str = "move", reprocess_processed: bool = False
-) -> bool:
+def _process_file(file_path: Path, action: str = "move", reprocess_processed: bool = False) -> bool:
     """Verarbeitet eine einzelne Datei.
 
     Args:
@@ -281,9 +279,7 @@ def _process_file(
     """
     try:
         logger.debug(f"Verarbeite Datei: {file_path} (action={action})")
-        route_result = route_file(
-            file_path, action=action, reprocess_processed=reprocess_processed
-        )
+        route_result = route_file(file_path, action=action, reprocess_processed=reprocess_processed)
         # No info-level log for successful processing to avoid spam
         return route_result if reprocess_processed else True
 
@@ -425,9 +421,7 @@ def _reprocess_existing_files(
                     progress["files_in_flight"] = 0
                     reprocess_files.discard(file_path)
             else:
-                succeeded = _process_file(
-                    file_path, action="move", reprocess_processed=True
-                )
+                succeeded = _process_file(file_path, action="move", reprocess_processed=True)
                 with progress_lock:
                     progress["files_in_flight"] = 0
                     if succeeded:
@@ -475,7 +469,9 @@ def run_daemon(foreground: bool = True, reprocess_processed: bool = False) -> No
     # Besorge Konfiguration
     input_dirs = _get_input_directories()
     poll_interval = _get_poll_interval()
-    reprocess_enabled = reprocess_processed or bool(_load_config().get("reprocess_processed", False))
+    reprocess_enabled = reprocess_processed or bool(
+        _load_config().get("reprocess_processed", False)
+    )
     reprocess_files: Set[Path] | None = None
     reprocess_roots: List[Path] = []
     reprocess_summary = {

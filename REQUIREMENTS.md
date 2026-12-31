@@ -3,6 +3,7 @@
 This document is the authoritative source for filemind's product and operational requirements. The README is for installation, configuration, and usage guidance; it may link here but must not maintain a separate normative feature list.
 
 Existing written requirements take precedence over additional behavior inferred only from the current implementation. If implementation or tests disagree with a requirement, record the discrepancy and resolve it deliberately rather than silently changing the requirement.
+Tests must express and verify the requirements. When a test contradicts an applicable requirement, correct the test to match that requirement; do not change a requirement merely to make a test pass or weaken valid regression coverage.
 
 ## Product Requirements
 
@@ -40,9 +41,8 @@ Existing written requirements take precedence over additional behavior inferred 
 - Avoid overwriting an existing destination filename by appending a numeric suffix such as `_1` or `_2`.
 - Enforce `storage.max_files_per_folder` (default 3000) against direct files only. When a target folder is full, use the next year-suffix root (`YYYY_1`, `YYYY_2`, ...); files in subfolders do not count toward the limit.
 
-### Existing Documented Integration Requirement
+### Local Data Security
 
-- A previously documented requirement specifies optional Paperless NGX handling for documents, following OCR where applicable. This requirement remains authoritative if it overlaps with other feature descriptions and is not a statement of current implementation status. Store Paperless API credentials securely, review classified files before upload, and use HTTPS in production.
 - Restrict permissions on `.filemind/hash_store.db`, which contains file hashes.
 
 ## Operational and Quality Requirements
@@ -59,3 +59,27 @@ Existing written requirements take precedence over additional behavior inferred 
 - Support Python 3.9 and newer.
 - Maintain the application version as Semantic Versioning in `filemind.__version__`; increment it once for every implementation change set (patch for fixes/diagnostics/configuration, minor for backward-compatible features, major for breaking changes). Log the active version at daemon startup and in performance `run_start` records.
 - Use temporary directories or curated fixtures in tests. Tests must not depend on ignored local runtime data under `tests/documents/` or `tests/media/`.
+
+### Remote Installation and Operation
+
+- From Windows PowerShell, support initial installation, deployment, configuration, updates, and operation of filemind on a new or existing supported Ubuntu Linux server over SSH, without requiring the operator to log in to the server interactively. Document the supported Ubuntu versions, prerequisites, authentication, required privileges, and commands.
+- Maintain the target server and its deployment-specific settings in one central configuration location used consistently by installation, deployment, log retrieval, and maintenance. Changing the target there must allow the same workflow to operate on another supported Ubuntu server without editing scripts. Do not hard-code a particular server as a prerequisite.
+- Before applying changes, inspect the existing installation and its prerequisites. Repeated runs must converge on the intended state: retain correct components, install missing components, and repair incorrect or incomplete managed components instead of aborting merely because something already exists. Verify dependencies, configuration, permissions, service setup, startup on boot, and the running service; report changes and failures explicitly.
+- Preserve user files, the hash index, logs, and other runtime data during installation, repair, and deployment. Treat the bundled local `config.yaml` as the intended active application configuration for runtime updates as specified above; do not silently overwrite unrelated server configuration or user data. Stop with an actionable error if a conflict cannot be safely repaired.
+- Before the first service start on a new server, display the local application configuration in Windows PowerShell and require explicit operator confirmation; if confirmation is withheld, do not start the service. This does not change the existing configuration replacement behavior for later runtime updates.
+- Authenticate the server and protect credentials and privileged operations. Do not require secrets to be stored in scripts or committed configuration. Report missing access, unsupported systems, unavailable prerequisites, and failed verification rather than reporting success.
+
+### Manually Triggered Log Audit and Repair
+
+- Provide a manually started Windows PowerShell workflow that downloads active and rotated filemind application and performance logs from the centrally configured server without an interactive server login.
+- Verify real operation on the live server using its service status and logs, including follow-up log auditing after a deployment or restart. Live observation supplements, rather than replaces, the required local regression tests and quality checks. Do not alter or delete user files merely to perform a live test, and do not infer correct operation solely from an absence of logged errors.
+- Make the downloaded logs available for an AI-assisted review against these requirements. Produce an actionable findings list with supporting evidence, distinguish confirmed errors from suspected issues and missing evidence, and report when the review or download cannot be completed.
+- Handle logs as potentially sensitive: protect local and transferred data, avoid exposing secrets or unrelated personal information, and require explicit consent before sending log content to an external AI service.
+- For confirmed, fixable findings, apply the project quality workflow below, deploy the validated changes to the same configured server, restart the service, and verify that it is running. Report findings that remain unresolved and any failed deployment or verification; do not claim successful repair or restart when it could not be verified. Preserve runtime data throughout.
+
+### Development and Documentation Quality
+
+- For every implemented script and code change, first review and update relevant requirements; then write focused tests for the requirements or regression and demonstrate that they fail before implementation. Implement the change, run the configured pre-commit hooks for security and code quality without errors or warnings, run all project test suites without failures, update the affected documentation, and perform the final cleanup below.
+- Maintain security and code-quality pre-commit hooks for the languages and scripts in the project. If a required hook, tool, or test cannot run, or produces errors or warnings, report the limitation and do not claim the quality gate passed.
+- Keep operational and user documentation aligned with the actual implementation, configuration, prerequisites, and commands. Clearly distinguish desired requirements from implemented capabilities; update affected documentation as part of every behavior change.
+- As the final work step, inspect the project for files and scripts made unnecessary, obsolete, or outdated, including remnants of removed requirements, and remove those confirmed to be unnecessary. Check current requirements, code, tests, configuration, documentation, and operational entry points before removal; lack of documentation alone does not establish that a file is unused. Document files that are still needed but undocumented. Preserve user data, local configuration, runtime data, and unrelated work; ask before deletion if ownership, use, or safety is uncertain. After removal, update affected references and rerun the relevant checks so that cleanup cannot leave broken behavior or documentation.

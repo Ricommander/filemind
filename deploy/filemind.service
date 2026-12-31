@@ -26,7 +26,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=read-only
-ReadWritePaths=/opt/filemind /media/storage_media /media/storage_main
+ReadWritePaths=/opt/filemind
 
 [Install]
 WantedBy=multi-user.target

@@ -90,9 +90,7 @@ def extract_verified_archive(archive_path: Path, destination: Path) -> None:
                 name = member.name.rstrip("/")
                 target = destination.joinpath(*PurePosixPath(name).parts)
                 resolved_target = target.resolve()
-                if os.path.commonpath((destination_root, resolved_target)) != str(
-                    destination_root
-                ):
+                if os.path.commonpath((destination_root, resolved_target)) != str(destination_root):
                     raise DeployArchiveError(f"archive path escapes destination: {name}")
 
                 if member.isdir():

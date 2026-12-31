@@ -87,8 +87,17 @@ def get_country_city_from_file(
             }
         else:
             image_extensions = {
-                "jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif",
-                "heic", "heif", "gif", "nef",
+                "jpg",
+                "jpeg",
+                "png",
+                "webp",
+                "bmp",
+                "tiff",
+                "tif",
+                "heic",
+                "heif",
+                "gif",
+                "nef",
             }
         if path.suffix.lstrip(".").casefold() not in image_extensions:
             return None

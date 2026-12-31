@@ -218,7 +218,9 @@ def _compute_colorfulness(path: Path) -> Optional[float]:
         import numpy as np
         from PIL import Image
 
-        with measure("classification.color_analysis", bytes_processed=path.stat().st_size) as metrics:
+        with measure(
+            "classification.color_analysis", bytes_processed=path.stat().st_size
+        ) as metrics:
             with Image.open(path) as img:
                 img = img.convert("RGB")
                 # Für ein Farbmaß reicht eine verkleinerte Version - das hält die
@@ -304,11 +306,7 @@ def _classify_image_type(path: Path) -> Tuple[FileType, float]:
         reason = "zu wenige OCR-Wörter und kein Scan-/TIFF-Fallback"
         file_type = FileType.REAL_IMAGE
 
-    result = (
-        "Dokumentenbild (OCR-Verarbeitung)"
-        if file_type == FileType.DOCUMENT_IMAGE
-        else "Foto"
-    )
+    result = "Dokumentenbild (OCR-Verarbeitung)" if file_type == FileType.DOCUMENT_IMAGE else "Foto"
     logger.info(
         f"Bildentscheidung: {path.name} | OCR-Wörter={word_count} "
         f"(Dokument-Schwelle >= {min_words}) | Farbigkeit=nicht ermittelt "

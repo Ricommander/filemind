@@ -29,6 +29,7 @@ def test_country_city_skips_non_image_extensions(monkeypatch, tmp_path):
 
     assert get_country_city_from_file(path) is None
 
+
 # Reales Beispielbild OHNE jegliches EXIF-Datum (weitergereichtes Foto). Sein echtes
 # Aufnahmedatum steckt nur im Datei-Zeitstempel - es darf kein Datum erfunden werden.
 NO_EXIF_IMAGE = Path(__file__).parent / "fixtures" / "no_exif_date.jpg"
@@ -443,9 +444,7 @@ def test_extract_gps_reads_grouped_xmp_metadata(monkeypatch, tmp_path):
     }
 
 
-def test_pillow_gps_fallback_reads_tiff_exif_ifd_without_legacy_getexif(
-    monkeypatch, tmp_path
-):
+def test_pillow_gps_fallback_reads_tiff_exif_ifd_without_legacy_getexif(monkeypatch, tmp_path):
     from filemind.integrations import metadata_extractor
 
     class TiffExif:

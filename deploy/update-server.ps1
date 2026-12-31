@@ -1,15 +1,21 @@
 [CmdletBinding()]
 param(
-    [string]$Server = "fritzleserver",
+    [string]$Server,
     [string]$RemoteInstallDir = "/opt/filemind",
     [string]$RemoteConfigPath = "/etc/filemind/config.yaml",
     [string]$ServiceName = "filemind",
     [string]$ServiceUser = "filemind",
     [string]$RepositoryPath,
+    [string]$TargetConfigPath = (Join-Path $PSScriptRoot "target.json"),
     [switch]$CheckOnly
 )
 
 $ErrorActionPreference = "Stop"
+
+if (-not $PSBoundParameters.ContainsKey("Server")) {
+    Import-Module (Join-Path $PSScriptRoot "filemind-target.psm1") -Force
+    $Server = (Get-FilemindTarget -Path $TargetConfigPath).Server
+}
 
 if ($RemoteInstallDir -ne "/opt/filemind" -or
     $RemoteConfigPath -ne "/etc/filemind/config.yaml" -or
